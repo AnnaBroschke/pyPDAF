@@ -5,6 +5,9 @@ cdef extern void c__pdafomi_set_doassim(int* i_obs,
 cdef extern void c__pdafomi_set_disttype(int* i_obs,
     int* disttype) noexcept nogil;
 
+cdef extern void c__pdafomi_set_obs_op_type(int* i_obs,
+    int* obs_op_type) noexcept nogil;
+
 cdef extern void c__pdafomi_set_ncoord(int* i_obs,
     int* ncoord) noexcept nogil;
 

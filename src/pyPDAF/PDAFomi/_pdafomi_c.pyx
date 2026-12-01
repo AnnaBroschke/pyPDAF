@@ -785,6 +785,239 @@ def init_dim_obs_l_noniso_locweights(int  i_obs, double [::1] coords_l,
     return cnt_obs_l
 
 
+def get_dim_obs_l_iso(int  i_obs, int  locweight, double  cradius,
+    double  sradius, int  cnt_obs_l_all):
+    r"""get_dim_obs_l_iso(i_obs: int, locweight: int, cradius: float, sradius: float, cnt_obs_l_all: int) -> int
+
+    Initialize the observation information corresponding to an isotropic local analysis domain.
+
+    This function is an alternative to :func:`pyPDAF.PDAFomi.init_dim_obs_l_iso`.
+    It obtains the coordinates of the current local analysis domain from
+    PDAFlocal (set by :func:`pyPDAF.PDAFlocal.set_domain` in the user-supplied
+    function `py__init_dim_l_pdaf`) and then counts the observations within the
+    localization radius. Thus, the coordinates of the local domain do not have
+    to be passed by the user. In addition, the local observation information
+    is stored internally in PDAF-OMI.
+
+    The function is used in the user-supplied function `py__init_dim_obs_l_pdaf`.
+
+    Parameters
+    ----------
+    i_obs : int
+        index of observations
+    locweight : int
+        Type of localization function
+            - 0) unit weight
+            - 1) exponential with support radius `sradius`
+            - 2) 5th-order polynomial with support radius `sradius`
+            - 3) 5th-order polynomial with support radius `sradius`
+              and regulated by the observation error variance
+    cradius : float
+        Localization cut-off radius
+    sradius : float
+        Support radius of localization function
+    cnt_obs_l_all : int
+        Local dimension of current observation vector
+
+    Returns
+    -------
+    cnt_obs_l_all : int
+        Local dimension of current observation vector
+    """
+    with nogil:
+        c__pdafomi_get_dim_obs_l_iso(&i_obs, &locweight, &cradius, &sradius,
+                                     &cnt_obs_l_all)
+
+    return cnt_obs_l_all
+
+
+def get_dim_obs_l_noniso(int  i_obs, int  locweight, double [::1] cradius,
+    double [::1] sradius, int  cnt_obs_l_all):
+    r"""get_dim_obs_l_noniso(i_obs: int, locweight: int, cradius: np.ndarray, sradius: np.ndarray, cnt_obs_l_all: int) -> int
+
+    Initialize the observation information corresponding to a non-isotropic local analysis domain.
+
+    The localization radius is different in each coordinate direction.
+
+    This function is an alternative to :func:`pyPDAF.PDAFomi.init_dim_obs_l_noniso`.
+    It obtains the coordinates of the current local analysis domain from
+    PDAFlocal (set by :func:`pyPDAF.PDAFlocal.set_domain` in the user-supplied
+    function `py__init_dim_l_pdaf`) and then counts the observations within the
+    localization radius. Thus, the coordinates of the local domain do not have
+    to be passed by the user. In addition, the local observation information
+    is stored internally in PDAF-OMI.
+
+    The function is used in the user-supplied function `py__init_dim_obs_l_pdaf`.
+
+    Parameters
+    ----------
+    i_obs : int
+        index of observations
+    locweight : int
+        Type of localization function
+    cradius : ndarray[np.float64, dim=1]
+        Vector of localization cut-off radii
+        shape: (ncoord,)
+    sradius : ndarray[np.float64, dim=1]
+        Vector of support radii of localization function
+        shape: (ncoord,)
+    cnt_obs_l_all : int
+        Local dimension of current observation vector
+
+    Returns
+    -------
+    cnt_obs_l_all : int
+        Local dimension of current observation vector
+    """
+    cdef CFI_cdesc_rank1 cradius_cfi
+    cdef size_t cradius_nbytes = cradius.nbytes
+    cdef CFI_index_t cradius_extent[1]
+    cradius_extent[0] = cradius.shape[0]
+    cdef CFI_cdesc_rank1 sradius_cfi
+    cdef size_t sradius_nbytes = sradius.nbytes
+    cdef CFI_index_t sradius_extent[1]
+    sradius_extent[0] = sradius.shape[0]
+    CFI_establish(<CFI_cdesc_t *> &cradius_cfi, &cradius[0], CFI_attribute_other,
+                      CFI_type_double , cradius_nbytes, 1, cradius_extent)
+
+    CFI_establish(<CFI_cdesc_t *> &sradius_cfi, &sradius[0], CFI_attribute_other,
+                      CFI_type_double , sradius_nbytes, 1, sradius_extent)
+
+    with nogil:
+        c__pdafomi_get_dim_obs_l_noniso(&i_obs, &locweight,
+                                        <CFI_cdesc_t *> &cradius_cfi, <CFI_cdesc_t *> &sradius_cfi,
+                                        &cnt_obs_l_all)
+
+    return cnt_obs_l_all
+
+
+def get_dim_obs_l_noniso_locweights(int  i_obs, int [::1] locweights,
+    double [::1] cradius, double [::1] sradius, int  cnt_obs_l_all):
+    r"""get_dim_obs_l_noniso_locweights(i_obs: int, locweights: np.ndarray, cradius: np.ndarray, sradius: np.ndarray, cnt_obs_l_all: int) -> int
+
+    Initialize the observation information corresponding to a non-isotropic local analysis domain with different localization functions.
+
+    The localization radius and localization function can be different in
+    the horizontal and vertical directions.
+
+    This function is an alternative to :func:`pyPDAF.PDAFomi.init_dim_obs_l_noniso_locweights`.
+    It obtains the coordinates of the current local analysis domain from
+    PDAFlocal (set by :func:`pyPDAF.PDAFlocal.set_domain` in the user-supplied
+    function `py__init_dim_l_pdaf`) and then counts the observations within the
+    localization radius. Thus, the coordinates of the local domain do not have
+    to be passed by the user. In addition, the local observation information
+    is stored internally in PDAF-OMI.
+
+    The function is used in the user-supplied function `py__init_dim_obs_l_pdaf`.
+
+    Parameters
+    ----------
+    i_obs : int
+        index of observations
+    locweights : ndarray[np.intc, dim=1]
+        Types of localization function
+        shape: (2,)
+    cradius : ndarray[np.float64, dim=1]
+        Vector of localization cut-off radii
+        shape: (ncoord,)
+    sradius : ndarray[np.float64, dim=1]
+        Vector of support radii of localization function
+        shape: (ncoord,)
+    cnt_obs_l_all : int
+        Local dimension of current observation vector
+
+    Returns
+    -------
+    cnt_obs_l_all : int
+        Local dimension of current observation vector
+    """
+    cdef CFI_cdesc_rank1 locweights_cfi
+    cdef size_t locweights_nbytes = locweights.nbytes
+    cdef CFI_index_t locweights_extent[1]
+    locweights_extent[0] = locweights.shape[0]
+    cdef CFI_cdesc_rank1 cradius_cfi
+    cdef size_t cradius_nbytes = cradius.nbytes
+    cdef CFI_index_t cradius_extent[1]
+    cradius_extent[0] = cradius.shape[0]
+    cdef CFI_cdesc_rank1 sradius_cfi
+    cdef size_t sradius_nbytes = sradius.nbytes
+    cdef CFI_index_t sradius_extent[1]
+    sradius_extent[0] = sradius.shape[0]
+    CFI_establish(<CFI_cdesc_t *> &locweights_cfi, &locweights[0], CFI_attribute_other,
+                      CFI_type_int , locweights_nbytes, 1, locweights_extent)
+
+    CFI_establish(<CFI_cdesc_t *> &cradius_cfi, &cradius[0], CFI_attribute_other,
+                      CFI_type_double , cradius_nbytes, 1, cradius_extent)
+
+    CFI_establish(<CFI_cdesc_t *> &sradius_cfi, &sradius[0], CFI_attribute_other,
+                      CFI_type_double , sradius_nbytes, 1, sradius_extent)
+
+    with nogil:
+        c__pdafomi_get_dim_obs_l_noniso_locweights(&i_obs, <CFI_cdesc_t *> &locweights_cfi,
+                                                   <CFI_cdesc_t *> &cradius_cfi,
+                                                   <CFI_cdesc_t *> &sradius_cfi,
+                                                   &cnt_obs_l_all)
+
+    return cnt_obs_l_all
+
+
+def obs_op_select(int  i_obs, double [::1] state_p, double [::1] obs_f_all):
+    r"""obs_op_select(i_obs: int, state_p: np.ndarray, obs_f_all: np.ndarray) -> np.ndarray
+
+    A universal observation operator.
+
+    This observation operator applies one of the observation operators
+    of PDAF-OMI based on the observation operator type of the observation,
+    which is set by :func:`pyPDAF.PDAFomi.set_obs_op_type`:
+
+    - 1) :func:`pyPDAF.PDAFomi.obs_op_gridpoint`
+    - 2) :func:`pyPDAF.PDAFomi.obs_op_gridavg`
+    - 3) :func:`pyPDAF.PDAFomi.obs_op_interp_lin`
+    - 4) :func:`pyPDAF.PDAFomi.obs_op_gatheronly`
+    - 5) observation operator applied externally
+
+    The function is used in the user-supplied function :func:`py__obs_op_pdaf`.
+    It has to be called by all filter processes.
+
+    Parameters
+    ----------
+    i_obs : int
+        index of observations
+    state_p : ndarray[tuple[dim_p, ...], np.float64]
+        PE-local model state (dim_p)
+        The array dimension `dim_p` is dimension of model state
+    obs_f_all : ndarray[tuple[nobs_f_all, ...], np.float64]
+        Full observed state for all observation types (nobs_f_all)
+        The array dimension `nobs_f_all` is dimension of the observation
+
+    Returns
+    -------
+    obs_f_all : ndarray[tuple[nobs_f_all, ...], np.float64]
+         Full observed state for all observation types (nobs_f_all)
+
+        The array dimension `nobs_f_all` is dimension of the observation
+    """
+    cdef CFI_cdesc_rank1 obs_f_all_cfi
+    cdef size_t obs_f_all_nbytes = obs_f_all.nbytes
+    cdef CFI_index_t obs_f_all_extent[1]
+    obs_f_all_extent[0] = obs_f_all.shape[0]
+    cdef cnp.ndarray[cnp.float64_t, ndim=1, mode="fortran", negative_indices=False, cast=False] obs_f_all_np = np.asarray(obs_f_all, dtype=np.float64, order="F")
+    cdef CFI_cdesc_rank1 state_p_cfi
+    cdef size_t state_p_nbytes = state_p.nbytes
+    cdef CFI_index_t state_p_extent[1]
+    state_p_extent[0] = state_p.shape[0]
+    CFI_establish(<CFI_cdesc_t *> &state_p_cfi, &state_p[0], CFI_attribute_other,
+                      CFI_type_double , state_p_nbytes, 1, state_p_extent)
+
+    CFI_establish(<CFI_cdesc_t *> &obs_f_all_cfi, &obs_f_all[0], CFI_attribute_other,
+                    CFI_type_double , obs_f_all_nbytes, 1, obs_f_all_extent)
+
+    with nogil:
+        c__pdafomi_obs_op_select(&i_obs, <CFI_cdesc_t *> &state_p_cfi,<CFI_cdesc_t *> &obs_f_all_cfi)
+
+    return obs_f_all_np
+
+
 def obs_op_gridpoint(int  i_obs, double [::1] state_p, double [::1] obs_f_all):
     r"""obs_op_gridpoint(i_obs: int, state_p: np.ndarray, obs_f_all: np.ndarray) -> np.ndarray
 
@@ -1511,6 +1744,136 @@ def set_localize_covar_noniso_locweights(int  i_obs, int  dim,
                                                     <CFI_cdesc_t *> &locweights_cfi,
                                                     <CFI_cdesc_t *> &cradius_cfi,
                                                     <CFI_cdesc_t *> &sradius_cfi)
+
+
+def set_localize_iso(int  i_obs, int  locweight, double  cradius, double  sradius):
+    r"""set_localize_iso(i_obs: int, locweight: int, cradius: float, sradius: float) -> None
+
+    Store the isotropic localization parameters of an observation type.
+
+    This is called in the user-supplied function `py__init_dim_obs_pdaf`
+    to store the localization parameters for the observation type. These
+    parameters are then used by PDAF-OMI, e.g., to localize the covariance
+    matrix in 3D-EnVar and hybrid 3D-Var, or in the generic search of local
+    observations.
+
+    Parameters
+    ----------
+    i_obs : int
+        index of observations
+    locweight : int
+        Localization weight type
+    cradius : float
+        localization radius
+    sradius : float
+        support radius for weight functions
+    """
+    with nogil:
+        c__pdafomi_set_localize_iso(&i_obs, &locweight, &cradius, &sradius)
+
+
+
+def set_localize_noniso(int  i_obs, int  locweight, double [::1] cradius,
+    double [::1] sradius):
+    r"""set_localize_noniso(i_obs: int, locweight: int, cradius: np.ndarray, sradius: np.ndarray) -> None
+
+    Store the non-isotropic localization parameters of an observation type.
+
+    The localization radius is different in each coordinate direction.
+
+    This is called in the user-supplied function `py__init_dim_obs_pdaf`
+    to store the localization parameters for the observation type. These
+    parameters are then used by PDAF-OMI, e.g., to localize the covariance
+    matrix in 3D-EnVar and hybrid 3D-Var, or in the generic search of local
+    observations.
+
+    Parameters
+    ----------
+    i_obs : int
+        index of observations
+    locweight : int
+        Localization weight type
+    cradius : ndarray[np.float64, dim=1]
+        Vector of localization cut-off radii
+        shape: (ncoord,)
+    sradius : ndarray[np.float64, dim=1]
+        Vector of support radii of localization function
+        shape: (ncoord,)
+    """
+    cdef CFI_cdesc_rank1 cradius_cfi
+    cdef size_t cradius_nbytes = cradius.nbytes
+    cdef CFI_index_t cradius_extent[1]
+    cradius_extent[0] = cradius.shape[0]
+    cdef CFI_cdesc_rank1 sradius_cfi
+    cdef size_t sradius_nbytes = sradius.nbytes
+    cdef CFI_index_t sradius_extent[1]
+    sradius_extent[0] = sradius.shape[0]
+    CFI_establish(<CFI_cdesc_t *> &cradius_cfi, &cradius[0], CFI_attribute_other,
+                      CFI_type_double , cradius_nbytes, 1, cradius_extent)
+
+    CFI_establish(<CFI_cdesc_t *> &sradius_cfi, &sradius[0], CFI_attribute_other,
+                      CFI_type_double , sradius_nbytes, 1, sradius_extent)
+
+    with nogil:
+        c__pdafomi_set_localize_noniso(&i_obs, &locweight,
+                                       <CFI_cdesc_t *> &cradius_cfi,
+                                       <CFI_cdesc_t *> &sradius_cfi)
+
+
+def set_localize_noniso_locweights(int  i_obs, int [::1] locweights,
+    double [::1] cradius, double [::1] sradius):
+    r"""set_localize_noniso_locweights(i_obs: int, locweights: np.ndarray, cradius: np.ndarray, sradius: np.ndarray) -> None
+
+    Store the non-isotropic localization parameters of an observation type with different localization functions.
+
+    The localization radius and localization function can be different in
+    the horizontal and vertical directions.
+
+    This is called in the user-supplied function `py__init_dim_obs_pdaf`
+    to store the localization parameters for the observation type. These
+    parameters are then used by PDAF-OMI, e.g., to localize the covariance
+    matrix in 3D-EnVar and hybrid 3D-Var, or in the generic search of local
+    observations.
+
+    Parameters
+    ----------
+    i_obs : int
+        index of observations
+    locweights : ndarray[np.intc, dim=1]
+        Types of localization function
+        shape: (2,)
+    cradius : ndarray[np.float64, dim=1]
+        Vector of localization cut-off radii
+        shape: (ncoord,)
+    sradius : ndarray[np.float64, dim=1]
+        Vector of support radii of localization function
+        shape: (ncoord,)
+    """
+    cdef CFI_cdesc_rank1 locweights_cfi
+    cdef size_t locweights_nbytes = locweights.nbytes
+    cdef CFI_index_t locweights_extent[1]
+    locweights_extent[0] = locweights.shape[0]
+    cdef CFI_cdesc_rank1 cradius_cfi
+    cdef size_t cradius_nbytes = cradius.nbytes
+    cdef CFI_index_t cradius_extent[1]
+    cradius_extent[0] = cradius.shape[0]
+    cdef CFI_cdesc_rank1 sradius_cfi
+    cdef size_t sradius_nbytes = sradius.nbytes
+    cdef CFI_index_t sradius_extent[1]
+    sradius_extent[0] = sradius.shape[0]
+    CFI_establish(<CFI_cdesc_t *> &locweights_cfi, &locweights[0], CFI_attribute_other,
+                      CFI_type_int , locweights_nbytes, 1, locweights_extent)
+
+    CFI_establish(<CFI_cdesc_t *> &cradius_cfi, &cradius[0], CFI_attribute_other,
+                      CFI_type_double , cradius_nbytes, 1, cradius_extent)
+
+    CFI_establish(<CFI_cdesc_t *> &sradius_cfi, &sradius[0], CFI_attribute_other,
+                      CFI_type_double , sradius_nbytes, 1, sradius_extent)
+
+    with nogil:
+        c__pdafomi_set_localize_noniso_locweights(&i_obs, <CFI_cdesc_t *> &locweights_cfi,
+                                                  <CFI_cdesc_t *> &cradius_cfi,
+                                                  <CFI_cdesc_t *> &sradius_cfi)
 
 
 def set_domain_limits(double [::1,:] lim_coords):

@@ -8,7 +8,7 @@ versions can be read side by side.
 
 ```bash
 conda activate pyPDAF
-cd tutorials/offline_2D_serial
+cd tutorials/tutorial_untilPDAF3.1/offline_2D_serial
 python main_offline.py                      # ESTKF (default, filtertype 6)
 python main_offline.py -filtertype 7        # LESTKF
 python main_offline.py -filtertype 7 -assim_B .true. -assim_C .true. -cradius 5.0

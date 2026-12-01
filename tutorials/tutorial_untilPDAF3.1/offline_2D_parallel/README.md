@@ -28,7 +28,7 @@ Consequences for the user routines:
 
 ```bash
 conda activate pyPDAF
-cd tutorials/offline_2D_parallel
+cd tutorials/tutorial_untilPDAF3.1/offline_2D_parallel
 mpiexec -n 4 python main_offline.py -filtertype 7
 cd .. && python verification/check_offline.py offline_2D_parallel offline_2D_parallel
 ```

@@ -22,7 +22,7 @@ of the model task on its process 0 (`Send`/`Recv`), and
 
 ```bash
 conda activate pyPDAF
-cd tutorials/online_2D_parallelmodel_fullpar_1fpe
+cd tutorials/tutorial_untilPDAF3.1/online_2D_parallelmodel_fullpar_1fpe
 mpiexec -n 19 python main_pdaf.py -dim_ens 9 -filtertype 7    # 1 filter process + 9 x 2
 cd .. && python verification/check_online.py online_2D_parallelmodel_fullpar_1fpe online_2D_parallelmodel_fullpar_1fpe
 ```

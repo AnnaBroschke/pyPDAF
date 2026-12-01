@@ -24,7 +24,7 @@ serial 3D-Var tutorial):
 
 ```bash
 conda activate pyPDAF
-cd tutorials/3dvar/online_2D_parallelmodel
+cd tutorials/tutorial_untilPDAF3.1/3dvar/online_2D_parallelmodel
 V="-dim_ens 1 -dim_cvec 9 -filtertype 200 -subtype 0"
 E="-dim_ens 9 -filtertype 200"
 python main_pdaf.py $V -type_opt 1                                       # -> online_2D_serialmodel_var_bfgs

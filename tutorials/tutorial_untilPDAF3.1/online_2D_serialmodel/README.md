@@ -14,7 +14,7 @@ ensemble forecast), so start as many processes as ensemble members:
 
 ```bash
 conda activate pyPDAF
-cd tutorials/online_2D_serialmodel
+cd tutorials/tutorial_untilPDAF3.1/online_2D_serialmodel
 mpiexec -n 9 python main_pdaf.py -dim_ens 9                    # ESTKF (default, filtertype 6)
 mpiexec -n 9 python main_pdaf.py -dim_ens 9 -filtertype 7      # LESTKF
 mpiexec -n 9 python main_pdaf.py -dim_ens 9 -filtertype 7 -assim_B .true. -cradius 5.0

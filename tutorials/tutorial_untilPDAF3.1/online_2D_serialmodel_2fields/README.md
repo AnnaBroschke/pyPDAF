@@ -16,7 +16,7 @@ type B observes field B (there is no observation type C in this tutorial).
 
 ```bash
 conda activate pyPDAF
-cd tutorials/online_2D_serialmodel_2fields
+cd tutorials/tutorial_untilPDAF3.1/online_2D_serialmodel_2fields
 mpiexec -n 9 python main_pdaf.py -dim_ens 9                                  # ESTKF, obs A
 mpiexec -n 9 python main_pdaf.py -dim_ens 9 -filtertype 7                    # LESTKF
 mpiexec -n 9 python main_pdaf.py -dim_ens 9 -filtertype 7 -assim_A .false. -assim_B .true.

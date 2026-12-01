@@ -19,7 +19,7 @@ returned model communicator is `MPI_COMM_NULL`, which sets `modelproc = False`.
 
 ```bash
 conda activate pyPDAF
-cd tutorials/online_2D_parallelmodel_fullpar
+cd tutorials/tutorial_untilPDAF3.1/online_2D_parallelmodel_fullpar
 mpiexec -n 20 python main_pdaf.py -dim_ens 9 -filtertype 7    # 2 filter processes + 9 x 2
 cd .. && python verification/check_online.py online_2D_parallelmodel_fullpar online_2D_parallelmodel_fullpar
 ```

@@ -5509,7 +5509,7 @@ contains
    END SUBROUTINE c__PDAF_add_particle_noise
 
    SUBROUTINE c__PDAF_inflate_weights(screen, dim_ens, alpha, weights) bind(c)
-      use PDAF_analysis_utils
+      use PDAF_inflation
       implicit none
       ! verbosity flag
       INTEGER(c_int), INTENT(in) :: screen
@@ -5527,7 +5527,7 @@ contains
 
    SUBROUTINE c__PDAF_inflate_ens(dim, dim_ens, meanstate, ens, forget,  &
       do_ensmean) bind(c)
-      use PDAF_analysis_utils
+      use PDAF_inflation
       implicit none
       ! dimension of states
       INTEGER(c_int), INTENT(in) :: dim

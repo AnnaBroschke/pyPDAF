@@ -30,6 +30,20 @@ contains
 
    END SUBROUTINE c__PDAFomi_set_disttype
 
+   SUBROUTINE c__PDAFomi_set_obs_op_type(i_obs, obs_op_type) bind(c)
+      ! PDAFomi_set_obs_op_type is not exported by module PDAFomi
+      use PDAFomi_obs_f, only: PDAFomi_set_obs_op_type
+      ! index into observation arrays
+      INTEGER(c_int), INTENT(in) :: i_obs
+
+      ! Type of observation operator
+      INTEGER(c_int), INTENT(in) :: obs_op_type
+
+
+      call PDAFomi_set_obs_op_type(thisobs(i_obs), obs_op_type)
+
+   END SUBROUTINE c__PDAFomi_set_obs_op_type
+
    SUBROUTINE c__PDAFomi_set_ncoord(i_obs, ncoord) bind(c)
       ! index into observation arrays
       INTEGER(c_int), INTENT(in) :: i_obs

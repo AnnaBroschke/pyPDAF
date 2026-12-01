@@ -76,6 +76,35 @@ def set_disttype(int  i_obs, int  disttype):
 
 
 
+def set_obs_op_type(int  i_obs, int  obs_op_type):
+    r"""set_obs_op_type(i_obs: int, obs_op_type: int) -> None
+
+    Setting the type of the observation operator
+    for `i`-th observation type.
+
+    The type determines which observation operator is applied by
+    :func:`pyPDAF.PDAFomi.obs_op_select`.
+
+    Properties of `obs_f` are typically set in user-supplied function
+    `py__init_dim_obs_pdaf`.
+
+    Parameters
+    ----------
+    i_obs : int
+        index of observations
+    obs_op_type : int
+        Type of observation operator
+            - 1) :func:`pyPDAF.PDAFomi.obs_op_gridpoint` (default)
+            - 2) :func:`pyPDAF.PDAFomi.obs_op_gridavg`
+            - 3) :func:`pyPDAF.PDAFomi.obs_op_interp_lin`
+            - 4) :func:`pyPDAF.PDAFomi.obs_op_gatheronly`
+            - 5) observation operator applied externally
+    """
+    with nogil:
+        c__pdafomi_set_obs_op_type(&i_obs, &obs_op_type)
+
+
+
 def set_ncoord(int  i_obs, int  ncoord):
     r"""set_ncoord(i_obs: int, ncoord: int) -> None
 

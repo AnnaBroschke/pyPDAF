@@ -17,7 +17,7 @@ domain decomposition).
 
 ```bash
 conda activate pyPDAF
-cd tutorials/online_2D_parallelmodel
+cd tutorials/tutorial_untilPDAF3.1/online_2D_parallelmodel
 mpiexec -n 18 python main_pdaf.py -dim_ens 9 -filtertype 7     # 9 members x 2 processes
 mpiexec -n 27 python main_pdaf.py -dim_ens 9 -filtertype 6     # 9 members x 3 processes
 mpiexec -n 4 python main.py                                    # model only, 4 processes

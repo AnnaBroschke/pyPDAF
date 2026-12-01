@@ -1,3 +1,4 @@
 """Module file for PDAFlocal
 """
-from ._pdaflocal_c import set_indices, set_increment_weights, clear_increment_weights
+from ._pdaflocal_c import set_indices, set_increment_weights, clear_increment_weights, \
+                          set_domain, set_coords_p

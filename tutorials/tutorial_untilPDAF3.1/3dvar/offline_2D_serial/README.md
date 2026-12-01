@@ -27,7 +27,7 @@ The same cases as in PDAF's `3dvar/runtests.sh`:
 
 ```bash
 conda activate pyPDAF
-cd tutorials/3dvar/offline_2D_serial
+cd tutorials/tutorial_untilPDAF3.1/3dvar/offline_2D_serial
 python main_offline.py -dim_ens 1 -dim_cvec 9 -filtertype 200 -subtype 0 -type_opt 1   # -> offline_2D_serial_var_bfgs
 python main_offline.py -dim_ens 1 -dim_cvec 9 -filtertype 200 -subtype 0 -type_opt 2   # -> offline_2D_serial_var_cg
 python main_offline.py -dim_ens 9 -filtertype 200 -subtype 1 -type_opt 2              # -> offline_2D_serial_lenvar_cg

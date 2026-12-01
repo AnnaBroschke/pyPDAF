@@ -45,6 +45,22 @@ cdef extern void c__pdafomi_init_dim_obs_l_noniso_locweights(int* i_obs,
     CFI_cdesc_t* coords_l, CFI_cdesc_t* locweights, CFI_cdesc_t* cradius,
     CFI_cdesc_t* sradius, int* cnt_obs_l) noexcept nogil;
 
+cdef extern void c__pdafomi_get_dim_obs_l_iso(int* i_obs,
+    int* locweight, double* cradius, double* sradius,
+    int* cnt_obs_l_all) noexcept nogil;
+
+cdef extern void c__pdafomi_get_dim_obs_l_noniso(int* i_obs,
+    int* locweight, CFI_cdesc_t* cradius, CFI_cdesc_t* sradius,
+    int* cnt_obs_l_all) noexcept nogil;
+
+cdef extern void c__pdafomi_get_dim_obs_l_noniso_locweights(int* i_obs,
+    CFI_cdesc_t* locweights, CFI_cdesc_t* cradius, CFI_cdesc_t* sradius,
+    int* cnt_obs_l_all) noexcept nogil;
+
+cdef extern void c__pdafomi_obs_op_select(int* i_obs,
+    CFI_cdesc_t* state_p,
+    CFI_cdesc_t* obs_f_all) noexcept nogil;
+
 cdef extern void c__pdafomi_obs_op_gridpoint(int* i_obs,
     CFI_cdesc_t* state_p,
     CFI_cdesc_t* obs_f_all) noexcept nogil;
@@ -102,6 +118,15 @@ cdef extern void c__pdafomi_set_localize_covar_noniso_locweights(
     int* i_obs, int* dim, int* ncoords, CFI_cdesc_t* coords,
     CFI_cdesc_t* locweights, CFI_cdesc_t* cradius,
     CFI_cdesc_t* sradius) noexcept nogil;
+
+cdef extern void c__pdafomi_set_localize_iso(int* i_obs,
+    int* locweight, double* cradius, double* sradius) noexcept nogil;
+
+cdef extern void c__pdafomi_set_localize_noniso(int* i_obs,
+    int* locweight, CFI_cdesc_t* cradius, CFI_cdesc_t* sradius) noexcept nogil;
+
+cdef extern void c__pdafomi_set_localize_noniso_locweights(int* i_obs,
+    CFI_cdesc_t* locweights, CFI_cdesc_t* cradius, CFI_cdesc_t* sradius) noexcept nogil;
 
 cdef extern void c__pdafomi_set_domain_limits(
     double* lim_coords) noexcept nogil;

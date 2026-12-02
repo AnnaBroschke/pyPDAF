@@ -58,7 +58,7 @@ class Localisation:
         # (x, y) coordinates of each state vector element; within a field the
         # grid points are stored column-wise (y runs fastest)
         x:np.ndarray = np.repeat(model_grid.coords_x_p, model_grid.ny)
-        y:np.ndarray = np.tile(model_grid.coords_y_p, model_grid.nx)
+        y:np.ndarray = np.tile(model_grid.coords_y_p, model_grid.coords_x_p.size)
         self.coords_p:np.ndarray = np.asfortranarray(
             np.vstack([np.tile(x, sv.n_fields), np.tile(y, sv.n_fields)]))
 

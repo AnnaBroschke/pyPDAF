@@ -2,6 +2,39 @@ import sys
 import numpy as np
 import warnings
 
+
+cdef object _asarray_double_1d(double* ptr, Py_ssize_t n):
+    """Return a 1D NumPy array of the Fortran array `ptr` with length `n`.
+
+    Cython cannot create an array view of length 0, which occurs, e.g., when a
+    process holds no observations. In this case an empty array is returned.
+    """
+    if n == 0:
+        return np.empty(0, dtype=np.float64)
+    return np.asarray(<double[:n:1]> ptr, order="F")
+
+
+cdef object _asarray_double_2d(double* ptr, Py_ssize_t n1, Py_ssize_t n2):
+    """Return a 2D NumPy array (Fortran order) of the Fortran array `ptr`
+    with shape (`n1`, `n2`).
+
+    An empty array is returned if one of the dimensions is 0.
+    """
+    if n1 == 0 or n2 == 0:
+        return np.empty((n1, n2), dtype=np.float64, order="F")
+    return np.asarray(<double[:n1:1,:n2]> ptr, order="F")
+
+
+cdef object _asarray_int_1d(int* ptr, Py_ssize_t n):
+    """Return a 1D NumPy integer array of the Fortran array `ptr` with length `n`.
+
+    An empty array is returned if `n` is 0.
+    """
+    if n == 0:
+        return np.empty(0, dtype=np.intc)
+    return np.asarray(<int[:n:1]> ptr, order="F")
+
+
 cdef object add_obs_err_pdaf = None;
 cdef void c__add_obs_err_pdaf(int* step, int* dim_obs_p, double* c_p) noexcept with gil:
     """Add the observation error covariance matrix to the matrix C.
@@ -31,13 +64,13 @@ cdef void c__add_obs_err_pdaf(int* step, int* dim_obs_p, double* c_p) noexcept w
         Matrix with added obs error covariance, i.e., HPH.T + R
         shape: (dim_obs_p, dim_obs_p)
     """
-    cdef double[::1,:] c_p_np = np.asarray(<double[:dim_obs_p[0]:1,:dim_obs_p[0]]> c_p, order="F")
+    cdef double[::1,:] c_p_np = _asarray_double_2d(c_p, dim_obs_p[0], dim_obs_p[0])
 
     c_p_np = add_obs_err_pdaf(step[0], dim_obs_p[0], c_p_np.base)
 
     cdef double[::1,:] c_p_new
-    if c_p != &c_p_np[0,0]:
-        c_p_new = np.asarray(<double[:dim_obs_p[0]:1,:dim_obs_p[0]]> c_p, order="F")
+    if c_p_np.shape[0] > 0 and c_p_np.shape[1] > 0 and c_p != &c_p_np[0,0]:
+        c_p_new = _asarray_double_2d(c_p, dim_obs_p[0], dim_obs_p[0])
         c_p_new[...] = c_p_np
         warnings.warn("The memory address of c_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -122,9 +155,9 @@ cdef void c__init_ens_pdaf(int* filtertype, int* dim_p, int* dim_ens,
             pdaf status flag
     """
     cdef size_t uinv_len = max(dim_ens[0]-1, 1)
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
-    cdef double[::1,:] uinv_np = np.asarray(<double[:uinv_len:1,:uinv_len]> uinv, order="F")
-    cdef double[::1,:] ens_p_np = np.asarray(<double[:dim_p[0]:1,:dim_ens[0]]> ens_p, order="F")
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
+    cdef double[::1,:] uinv_np = _asarray_double_2d(uinv, uinv_len, uinv_len)
+    cdef double[::1,:] ens_p_np = _asarray_double_2d(ens_p, dim_p[0], dim_ens[0])
 
     state_p_np,uinv_np,ens_p_np,flag[0] = init_ens_pdaf(filtertype[0],
                                                         dim_p[0],
@@ -135,20 +168,20 @@ cdef void c__init_ens_pdaf(int* filtertype, int* dim_p, int* dim_ens,
                                                         flag[0])
 
     cdef double[::1] state_p_new
-    if state_p != &state_p_np[0]:
-        state_p_new = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    if state_p_np.shape[0] > 0 and state_p != &state_p_np[0]:
+        state_p_new = _asarray_double_1d(state_p, dim_p[0])
         state_p_new[...] = state_p_np
         warnings.warn("The memory address of state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
     cdef double[::1,:] uinv_new
-    if uinv != &uinv_np[0,0]:
-        uinv_new = np.asarray(<double[:uinv_len:1,:uinv_len]> uinv, order="F")
+    if uinv_np.shape[0] > 0 and uinv_np.shape[1] > 0 and uinv != &uinv_np[0,0]:
+        uinv_new = _asarray_double_2d(uinv, uinv_len, uinv_len)
         uinv_new[...] = uinv_np
         warnings.warn("The memory address of uinv is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
     cdef double[::1,:] ens_p_new
-    if ens_p != &ens_p_np[0,0]:
-        ens_p_new = np.asarray(<double[:dim_p[0]:1,:dim_ens[0]]> ens_p, order="F")
+    if ens_p_np.shape[0] > 0 and ens_p_np.shape[1] > 0 and ens_p != &ens_p_np[0,0]:
+        ens_p_new = _asarray_double_2d(ens_p, dim_p[0], dim_ens[0])
         ens_p_new[...] = ens_p_np
         warnings.warn("The memory address of ens_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -204,13 +237,13 @@ cdef void c__collect_state_pdaf(int* dim_p, double* state_p) noexcept with gil:
     state_p : ndarray[tuple[dim_p, ...], np.float64]
         local state vector
     """
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
 
     state_p_np = collect_state_pdaf(dim_p[0], state_p_np.base)
 
     cdef double[::1] state_p_new
-    if state_p != &state_p_np[0]:
-        state_p_new = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    if state_p_np.shape[0] > 0 and state_p != &state_p_np[0]:
+        state_p_new = _asarray_double_1d(state_p, dim_p[0])
         state_p_new[...] = state_p_np
         warnings.warn("The memory address of state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -234,13 +267,13 @@ cdef void c__distribute_state_pdaf(int* dim_p,
             PE-local state vector
             Array shape: (dim_p)
     """
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
 
     state_p_np = distribute_state_pdaf(dim_p[0], state_p_np.base)
 
     cdef double[::1] state_p_new
-    if state_p != &state_p_np[0]:
-        state_p_new = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    if state_p_np.shape[0] > 0 and state_p != &state_p_np[0]:
+        state_p_new = _asarray_double_1d(state_p, dim_p[0])
         state_p_new[...] = state_p_np
         warnings.warn("The memory address of state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -302,9 +335,9 @@ cdef void c__prepoststep_pdaf(int* step, int* dim_p, int* dim_ens,
             Array shape: (dim_p, dim_ens)
     """
     cdef size_t uinv_len = max(dim_ens[0]-1, 1)
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
-    cdef double[::1,:] uinv_np = np.asarray(<double[:uinv_len:1,:uinv_len]> uinv, order="F")
-    cdef double[::1,:] ens_p_np = np.asarray(<double[:dim_p[0]:1,:dim_ens[0]]> ens_p, order="F")
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
+    cdef double[::1,:] uinv_np = _asarray_double_2d(uinv, uinv_len, uinv_len)
+    cdef double[::1,:] ens_p_np = _asarray_double_2d(ens_p, dim_p[0], dim_ens[0])
 
     state_p_np,uinv_np,ens_p_np = prepoststep_pdaf(step[0],
                                                    dim_p[0],
@@ -317,20 +350,20 @@ cdef void c__prepoststep_pdaf(int* step, int* dim_p, int* dim_ens,
                                                    flag[0])
 
     cdef double[::1] state_p_new
-    if state_p != &state_p_np[0]:
-        state_p_new = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    if state_p_np.shape[0] > 0 and state_p != &state_p_np[0]:
+        state_p_new = _asarray_double_1d(state_p, dim_p[0])
         state_p_new[...] = state_p_np
         warnings.warn("The memory address of state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
     cdef double[::1,:] uinv_new
-    if uinv != &uinv_np[0,0]:
-        uinv_new = np.asarray(<double[:uinv_len:1,:uinv_len]> uinv, order="F")
+    if uinv_np.shape[0] > 0 and uinv_np.shape[1] > 0 and uinv != &uinv_np[0,0]:
+        uinv_new = _asarray_double_2d(uinv, uinv_len, uinv_len)
         uinv_new[...] = uinv_np
         warnings.warn("The memory address of uinv is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
     cdef double[::1,:] ens_p_new
-    if ens_p != &ens_p_np[0,0]:
-        ens_p_new = np.asarray(<double[:dim_p[0]:1,:dim_ens[0]]> ens_p, order="F")
+    if ens_p_np.shape[0] > 0 and ens_p_np.shape[1] > 0 and ens_p != &ens_p_np[0,0]:
+        ens_p_new = _asarray_double_2d(ens_p, dim_p[0], dim_ens[0])
         ens_p_new[...] = ens_p_np
         warnings.warn("The memory address of ens_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -409,13 +442,13 @@ cdef void c__init_obs_pdaf(int* step, int* dim_obs_p,
     observation_p : ndarray[np.float64, ndim=1]
         Filled observation vector.
     """
-    cdef double[::1] observation_p_np = np.asarray(<double[:dim_obs_p[0]:1]> observation_p, order="F")
+    cdef double[::1] observation_p_np = _asarray_double_1d(observation_p, dim_obs_p[0])
 
     observation_p_np = init_obs_pdaf(step[0], dim_obs_p[0], observation_p_np.base)
 
     cdef double[::1] observation_p_new
-    if observation_p != &observation_p_np[0]:
-        observation_p_new = np.asarray(<double[:dim_obs_p[0]:1]> observation_p, order="F")
+    if observation_p_np.shape[0] > 0 and observation_p != &observation_p_np[0]:
+        observation_p_new = _asarray_double_1d(observation_p, dim_obs_p[0])
         observation_p_new[...] = observation_p_np
         warnings.warn("The memory address of observation_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -444,13 +477,13 @@ cdef void c__init_obs_f_pdaf(int* step, int* dim_obs_f,
     observation_f : ndarray[np.float64, ndim=1]
         Filled observation vector.
     """
-    cdef double[::1] observation_f_np = np.asarray(<double[:dim_obs_f[0]:1]> observation_f, order="F")
+    cdef double[::1] observation_f_np = _asarray_double_1d(observation_f, dim_obs_f[0])
 
     observation_f_np = init_obs_f_pdaf(step[0], dim_obs_f[0], observation_f_np.base)
 
     cdef double[::1] observation_f_new
-    if observation_f != &observation_f_np[0]:
-        observation_f_new = np.asarray(<double[:dim_obs_f[0]:1]> observation_f, order="F")
+    if observation_f_np.shape[0] > 0 and observation_f != &observation_f_np[0]:
+        observation_f_new = _asarray_double_1d(observation_f, dim_obs_f[0])
         observation_f_new[...] = observation_f_np
         warnings.warn("The memory address of observation_f is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -484,8 +517,8 @@ cdef void c__init_obs_covar_pdaf(int* step, int* dim_obs, int* dim_obs_p,
     is_diag: bool
         Flag indicating if the covariance matrix is diagonal.
     """
-    cdef double[::1,:] covar_np = np.asarray(<double[:dim_obs_p[0]:1,:dim_obs_p[0]]> covar, order="F")
-    cdef double[::1] obs_p_np = np.asarray(<double[:dim_obs_p[0]:1]> obs_p, order="F")
+    cdef double[::1,:] covar_np = _asarray_double_2d(covar, dim_obs_p[0], dim_obs_p[0])
+    cdef double[::1] obs_p_np = _asarray_double_1d(obs_p, dim_obs_p[0])
 
     covar_np,isdiag[0] = init_obs_covar_pdaf(step[0], dim_obs[0],
                                             dim_obs_p[0],
@@ -493,8 +526,8 @@ cdef void c__init_obs_covar_pdaf(int* step, int* dim_obs, int* dim_obs_p,
                                             obs_p_np.base, isdiag[0])
 
     cdef double[::1,:] covar_new
-    if covar != &covar_np[0,0]:
-        covar_new = np.asarray(<double[:dim_obs_p[0]:1,:dim_obs_p[0]]> covar, order="F")
+    if covar_np.shape[0] > 0 and covar_np.shape[1] > 0 and covar != &covar_np[0,0]:
+        covar_new = _asarray_double_2d(covar, dim_obs_p[0], dim_obs_p[0])
         covar_new[...] = covar_np
         warnings.warn("The memory address of covar is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -523,7 +556,7 @@ cdef void c__init_obsvar_pdaf(int* step, int* dim_obs_p, double* obs_p,
     meanvar: float
         Mean observation error variance.
     """
-    cdef double[::1] obs_p_np = np.asarray(<double[:dim_obs_p[0]:1]> obs_p, order="F")
+    cdef double[::1] obs_p_np = _asarray_double_1d(obs_p, dim_obs_p[0])
 
     meanvar[0] = init_obsvar_pdaf(step[0], dim_obs_p[0], obs_p_np.base, meanvar[0])
 
@@ -548,13 +581,13 @@ cdef void c__init_obsvars_pdaf(int* step, int* dim_obs_f,
     var_f: np.ndarray[np.float64, dim=1]
         Observation variance vector. shape: (dim_obs_f,)
     """
-    cdef double[::1] var_f_np = np.asarray(<double[:dim_obs_f[0]:1]> var_f, order="F")
+    cdef double[::1] var_f_np = _asarray_double_1d(var_f, dim_obs_f[0])
 
     var_f_np = init_obsvars_pdaf(step[0], dim_obs_f[0], var_f_np.base)
 
     cdef double[::1] var_f_new
-    if var_f != &var_f_np[0]:
-        var_f_new = np.asarray(<double[:dim_obs_f[0]:1]> var_f, order="F")
+    if var_f_np.shape[0] > 0 and var_f != &var_f_np[0]:
+        var_f_new = _asarray_double_1d(var_f, dim_obs_f[0])
         var_f_new[...] = var_f_np
         warnings.warn("The memory address of var_f is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -592,16 +625,16 @@ cdef void c__prodrinva_pdaf(int* step, int* dim_obs_p, int* rank,
         Output matrix :math:`\mathbf{C} = \mathbf{R}^{-1} \times \mathbf{A}`.
         shape: (dim_obs_p, rank)
     """
-    cdef double[::1] obs_p_np = np.asarray(<double[:dim_obs_p[0]:1]> obs_p, order="F")
-    cdef double[::1,:] a_p_np = np.asarray(<double[:dim_obs_p[0]:1,:rank[0]]> a_p, order="F")
-    cdef double[::1,:] c_p_np = np.asarray(<double[:dim_obs_p[0]:1,:rank[0]]> c_p, order="F")
+    cdef double[::1] obs_p_np = _asarray_double_1d(obs_p, dim_obs_p[0])
+    cdef double[::1,:] a_p_np = _asarray_double_2d(a_p, dim_obs_p[0], rank[0])
+    cdef double[::1,:] c_p_np = _asarray_double_2d(c_p, dim_obs_p[0], rank[0])
 
     c_p_np = prodrinva_pdaf(step[0], dim_obs_p[0], rank[0],
                             obs_p_np.base, a_p_np.base, c_p_np.base)
 
     cdef double[::1,:] c_p_new
-    if c_p != &c_p_np[0,0]:
-        c_p_new = np.asarray(<double[:dim_obs_p[0]:1,:rank[0]]> c_p, order="F")
+    if c_p_np.shape[0] > 0 and c_p_np.shape[1] > 0 and c_p != &c_p_np[0,0]:
+        c_p_new = _asarray_double_2d(c_p, dim_obs_p[0], rank[0])
         c_p_new[...] = c_p_np
         warnings.warn("The memory address of c_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -633,15 +666,15 @@ cdef void c__obs_op_pdaf(int* step, int* dim_p, int* dim_obs_p,
     m_state_p: np.ndarray[np.float64, dim=1]
         Observed state vector. shape: (dim_obs_p,)
     """
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
-    cdef double[::1] m_state_p_np = np.asarray(<double[:dim_obs_p[0]:1]> m_state_p, order="F")
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
+    cdef double[::1] m_state_p_np = _asarray_double_1d(m_state_p, dim_obs_p[0])
 
     m_state_p_np = obs_op_pdaf(step[0], dim_p[0], dim_obs_p[0],
                                state_p_np.base, m_state_p_np.base)
 
     cdef double[::1] m_state_p_new
-    if m_state_p != &m_state_p_np[0]:
-        m_state_p_new = np.asarray(<double[:dim_obs_p[0]:1]> m_state_p, order="F")
+    if m_state_p_np.shape[0] > 0 and m_state_p != &m_state_p_np[0]:
+        m_state_p_new = _asarray_double_1d(m_state_p, dim_obs_p[0])
         m_state_p_new[...] = m_state_p_np
         warnings.warn("The memory address of m_state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -675,15 +708,15 @@ cdef void c__obs_op_f_pdaf(int* step, int* dim_p, int* dim_obs_p,
     m_state_p: np.ndarray[np.float64, dim=1]
         Observed state vector. shape: (dim_obs_p,)
     """
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
-    cdef double[::1] m_state_p_np = np.asarray(<double[:dim_obs_p[0]:1]> m_state_p, order="F")
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
+    cdef double[::1] m_state_p_np = _asarray_double_1d(m_state_p, dim_obs_p[0])
 
     m_state_p_np = obs_op_f_pdaf(step[0], dim_p[0], dim_obs_p[0],
                                  state_p_np.base, m_state_p_np.base)
 
     cdef double[::1] m_state_p_new
-    if m_state_p != &m_state_p_np[0]:
-        m_state_p_new = np.asarray(<double[:dim_obs_p[0]:1]> m_state_p, order="F")
+    if m_state_p_np.shape[0] > 0 and m_state_p != &m_state_p_np[0]:
+        m_state_p_new = _asarray_double_1d(m_state_p, dim_obs_p[0])
         m_state_p_new[...] = m_state_p_np
         warnings.warn("The memory address of m_state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -716,16 +749,16 @@ cdef void c__g2l_obs_pdaf(int* domain_p, int* step, int* dim_obs_f,
     mstate_l: np.ndarray[np.float64, dim=1]
         Local observed state vector. shape: (dim_obs_l,)
     """
-    cdef int[::1] mstate_f_np = np.asarray(<int[:dim_obs_f[0]:1]> mstate_f, order="F")
-    cdef int[::1] mstate_l_np = np.asarray(<int[:dim_obs_l[0]:1]> mstate_l, order="F")
+    cdef int[::1] mstate_f_np = _asarray_int_1d(mstate_f, dim_obs_f[0])
+    cdef int[::1] mstate_l_np = _asarray_int_1d(mstate_l, dim_obs_l[0])
 
     mstate_l_np = g2l_obs_pdaf(domain_p[0], step[0],
                                dim_obs_f[0], dim_obs_l[0],
                                mstate_f_np.base, mstate_l_np.base)
 
     cdef int[::1] mstate_l_new
-    if mstate_l != &mstate_l_np[0]:
-        mstate_l_new = np.asarray(<int[:dim_obs_l[0]:1]> mstate_l, order="F")
+    if mstate_l_np.shape[0] > 0 and mstate_l != &mstate_l_np[0]:
+        mstate_l_new = _asarray_int_1d(mstate_l, dim_obs_l[0])
         mstate_l_new[...] = mstate_l_np
         warnings.warn("The memory address of mstate_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -757,16 +790,16 @@ cdef void c__g2l_state_pdaf(int* step, int* domain_p, int* dim_p,
     state_l: np.ndarray[np.float, dim=1]
         Local analysis domain state vector. Shape: (dim_l,)
     """
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
-    cdef double[::1] state_l_np = np.asarray(<double[:dim_l[0]:1]> state_l, order="F")
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
+    cdef double[::1] state_l_np = _asarray_double_1d(state_l, dim_l[0])
 
     state_l_np = g2l_state_pdaf(step[0], domain_p[0], dim_p[0],
                                 state_p_np.base, dim_l[0],
                                 state_l_np.base)
 
     cdef double[::1] state_l_new
-    if state_l != &state_l_np[0]:
-        state_l_new = np.asarray(<double[:dim_l[0]:1]> state_l, order="F")
+    if state_l_np.shape[0] > 0 and state_l != &state_l_np[0]:
+        state_l_new = _asarray_double_1d(state_l, dim_l[0])
         state_l_new[...] = state_l_np
         warnings.warn("The memory address of state_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -862,14 +895,14 @@ cdef void c__init_obs_l_pdaf(int* domain_p, int* step, int* dim_obs_l,
     observation_l: np.ndarray[np.float, dim=1]
         Local observation vector.
     """
-    cdef double[::1] observation_l_np = np.asarray(<double[:dim_obs_l[0]:1]> observation_l, order="F")
+    cdef double[::1] observation_l_np = _asarray_double_1d(observation_l, dim_obs_l[0])
 
     observation_l_np = init_obs_l_pdaf(domain_p[0], step[0], dim_obs_l[0],
                                        observation_l_np.base)
 
     cdef double[::1] observation_l_new
-    if observation_l != &observation_l_np[0]:
-        observation_l_new = np.asarray(<double[:dim_obs_l[0]:1]> observation_l, order="F")
+    if observation_l_np.shape[0] > 0 and observation_l != &observation_l_np[0]:
+        observation_l_new = _asarray_double_1d(observation_l, dim_obs_l[0])
         observation_l_new[...] = observation_l_np
         warnings.warn("The memory address of observation_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -901,7 +934,7 @@ cdef void c__init_obsvar_l_pdaf(int* domain_p, int* step, int* dim_obs_l,
     meanvar_l: float
         Mean of analysis domain local observation variance.
     """
-    cdef double[::1] obs_l_np = np.asarray(<double[:dim_obs_p[0]:1]> obs_l, order="F")
+    cdef double[::1] obs_l_np = _asarray_double_1d(obs_l, dim_obs_p[0])
 
     meanvar_l[0] = init_obsvar_l_pdaf(domain_p[0], step[0], dim_obs_l[0],
                                       obs_l_np.base, dim_obs_p[0], meanvar_l[0])
@@ -928,15 +961,15 @@ cdef void c__init_obserr_f_pdaf(int* step, int* dim_obs_f, double* obs_f,
     obserr_f : np.ndarray[np.float, dim=1]
         Full observation error vector.
     """
-    cdef double[::1] obs_f_np = np.asarray(<double[:dim_obs_f[0]:1]> obs_f, order="F")
-    cdef double[::1] obserr_f_np = np.asarray(<double[:dim_obs_f[0]:1]> obserr_f, order="F")
+    cdef double[::1] obs_f_np = _asarray_double_1d(obs_f, dim_obs_f[0])
+    cdef double[::1] obserr_f_np = _asarray_double_1d(obserr_f, dim_obs_f[0])
 
     obserr_f_np = init_obserr_f_pdaf(step[0], dim_obs_f[0],
                                      obs_f_np.base, obserr_f_np.base)
 
     cdef double[::1] obserr_f_new
-    if obserr_f != &obserr_f_np[0]:
-        obserr_f_new = np.asarray(<double[:dim_obs_f[0]:1]> obserr_f, order="F")
+    if obserr_f_np.shape[0] > 0 and obserr_f != &obserr_f_np[0]:
+        obserr_f_new = _asarray_double_1d(obserr_f, dim_obs_f[0])
         obserr_f_new[...] = obserr_f_np
         warnings.warn("The memory address of obserr_f is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -966,16 +999,16 @@ cdef void c__l2g_state_pdaf(int* step, int* domain_p, int* dim_l,
     state_p: np.ndarray[np.float, dim=1]
         Process-local global state vector.
     """
-    cdef double[::1] state_l_np = np.asarray(<double[:dim_l[0]:1]> state_l, order="F")
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    cdef double[::1] state_l_np = _asarray_double_1d(state_l, dim_l[0])
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
 
     state_p_np = l2g_state_pdaf(step[0], domain_p[0], dim_l[0],
                                 state_l_np.base, dim_p[0],
                                 state_p_np.base)
 
     cdef double[::1] state_p_new
-    if state_p != &state_p_np[0]:
-        state_p_new = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    if state_p_np.shape[0] > 0 and state_p != &state_p_np[0]:
+        state_p_new = _asarray_double_1d(state_p, dim_p[0])
         state_p_new[...] = state_p_np
         warnings.warn("The memory address of state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1017,22 +1050,22 @@ cdef void c__prodrinva_l_pdaf(int* domain_p, int* step, int* dim_obs_l,
         :math:`\mathbf{R}^{-1}_l \times \mathbf{A}_l` in local analysis domain.
         shape: (dim_obs_l, rank)
     """
-    cdef double[::1] obs_l_np = np.asarray(<double[:dim_obs_l[0]:1]> obs_l, order="F")
-    cdef double[::1,:] a_l_np = np.asarray(<double[:dim_obs_l[0]:1,:rank[0]]> a_l, order="F")
-    cdef double[::1,:] c_l_np = np.asarray(<double[:dim_obs_l[0]:1,:rank[0]]> c_l, order="F")
+    cdef double[::1] obs_l_np = _asarray_double_1d(obs_l, dim_obs_l[0])
+    cdef double[::1,:] a_l_np = _asarray_double_2d(a_l, dim_obs_l[0], rank[0])
+    cdef double[::1,:] c_l_np = _asarray_double_2d(c_l, dim_obs_l[0], rank[0])
 
     a_l_np,c_l_np = prodrinva_l_pdaf(domain_p[0], step[0], dim_obs_l[0], rank[0],
                                      obs_l_np.base, a_l_np.base, c_l_np.base)
 
     cdef double[::1,:] a_l_new
-    if a_l != &a_l_np[0,0]:
-        a_l_new = np.asarray(<double[:dim_obs_l[0]:1,:rank[0]]> a_l, order="F")
+    if a_l_np.shape[0] > 0 and a_l_np.shape[1] > 0 and a_l != &a_l_np[0,0]:
+        a_l_new = _asarray_double_2d(a_l, dim_obs_l[0], rank[0])
         a_l_new[...] = a_l_np
         warnings.warn("The memory address of a_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
     cdef double[::1,:] c_l_new
-    if c_l != &c_l_np[0,0]:
-        c_l_new = np.asarray(<double[:dim_obs_l[0]:1,:rank[0]]> c_l, order="F")
+    if c_l_np.shape[0] > 0 and c_l_np.shape[1] > 0 and c_l != &c_l_np[0,0]:
+        c_l_new = _asarray_double_2d(c_l, dim_obs_l[0], rank[0])
         c_l_new[...] = c_l_np
         warnings.warn("The memory address of c_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1066,20 +1099,20 @@ cdef void c__localize_covar_pdaf(int* dim_p, int* dim_obs, double* hp_p,
     hph: np.ndarray[np.float, dim=2]
         Localised matrix HPH.T. Shape: (dim_obs, dim_obs)
     """
-    cdef double[::1,:] hp_p_np = np.asarray(<double[:dim_obs[0]:1,:dim_p[0]]> hp_p, order="F")
-    cdef double[::1,:] hph_np = np.asarray(<double[:dim_obs[0]:1,:dim_obs[0]]> hph, order="F")
+    cdef double[::1,:] hp_p_np = _asarray_double_2d(hp_p, dim_obs[0], dim_p[0])
+    cdef double[::1,:] hph_np = _asarray_double_2d(hph, dim_obs[0], dim_obs[0])
 
     hp_p_np,hph_np = localize_covar_pdaf(dim_p[0], dim_obs[0], hp_p_np.base, hph_np.base)
 
     cdef double[::1,:] hp_p_new
-    if hp_p != &hp_p_np[0,0]:
-        hp_p_new = np.asarray(<double[:dim_obs[0]:1,:dim_p[0]]> hp_p, order="F")
+    if hp_p_np.shape[0] > 0 and hp_p_np.shape[1] > 0 and hp_p != &hp_p_np[0,0]:
+        hp_p_new = _asarray_double_2d(hp_p, dim_obs[0], dim_p[0])
         hp_p_new[...] = hp_p_np
         warnings.warn("The memory address of hp_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
     cdef double[::1,:] hph_new
-    if hph != &hph_np[0,0]:
-        hph_new = np.asarray(<double[:dim_obs[0]:1,:dim_obs[0]]> hph, order="F")
+    if hph_np.shape[0] > 0 and hph_np.shape[1] > 0 and hph != &hph_np[0,0]:
+        hph_new = _asarray_double_2d(hph, dim_obs[0], dim_obs[0])
         hph_new[...] = hph_np
         warnings.warn("The memory address of hph is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1112,21 +1145,21 @@ cdef void c__localize_covar_serial_pdaf(int* iobs, int* dim_p,
     hph: np.ndarray[np.float, dim=1]
         Localised matrix HPH.T. Shape: (dim_obs)
     """
-    cdef double[::1] hp_p_np = np.asarray(<double[:dim_p[0]:1]> hp_p, order="F")
-    cdef double[::1] hxy_p_np = np.asarray(<double[:dim_obs[0]:1]> hxy_p, order="F")
+    cdef double[::1] hp_p_np = _asarray_double_1d(hp_p, dim_p[0])
+    cdef double[::1] hxy_p_np = _asarray_double_1d(hxy_p, dim_obs[0])
 
     hp_p_np,hxy_p_np = localize_covar_serial_pdaf(iobs[0], dim_p[0], dim_obs[0],
                                                   hp_p_np.base, hxy_p_np.base)
 
     cdef double[::1] hp_p_new
-    if hp_p != &hp_p_np[0]:
-        hp_p_new = np.asarray(<double[:dim_p[0]:1]> hp_p, order="F")
+    if hp_p_np.shape[0] > 0 and hp_p != &hp_p_np[0]:
+        hp_p_new = _asarray_double_1d(hp_p, dim_p[0])
         hp_p_new[...] = hp_p_np
         warnings.warn("The memory address of hp_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
     cdef double[::1] hxy_p_new
-    if hxy_p != &hxy_p_np[0]:
-        hxy_p_new = np.asarray(<double[:dim_obs[0]:1]> hxy_p, order="F")
+    if hxy_p_np.shape[0] > 0 and hxy_p != &hxy_p_np[0]:
+        hxy_p_new = _asarray_double_1d(hxy_p, dim_obs[0])
         hxy_p_new[...] = hxy_p_np
         warnings.warn("The memory address of hxy_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1161,8 +1194,8 @@ cdef void c__likelihood_pdaf(int* step, int* dim_obs_p, double* obs_p,
     likely: float
         Likelihood of the observation
     """
-    cdef double[::1] obs_p_np = np.asarray(<double[:dim_obs_p[0]:1]> obs_p, order="F")
-    cdef double[::1] resid_np = np.asarray(<double[:dim_obs_p[0]:1]> resid, order="F")
+    cdef double[::1] obs_p_np = _asarray_double_1d(obs_p, dim_obs_p[0])
+    cdef double[::1] resid_np = _asarray_double_1d(resid, dim_obs_p[0])
 
     likely[0] = likelihood_pdaf(step[0], dim_obs_p[0],
                                 obs_p_np.base, resid_np.base, likely[0])
@@ -1205,16 +1238,16 @@ cdef void c__likelihood_l_pdaf(int* domain_p, int* step, int* dim_obs_l,
     likely_l: float
         Likelihood of the local observation
     """
-    cdef double[::1] obs_l_np = np.asarray(<double[:dim_obs_l[0]:1]> obs_l, order="F")
-    cdef double[::1] resid_l_np = np.asarray(<double[:dim_obs_l[0]:1]> resid_l, order="F")
+    cdef double[::1] obs_l_np = _asarray_double_1d(obs_l, dim_obs_l[0])
+    cdef double[::1] resid_l_np = _asarray_double_1d(resid_l, dim_obs_l[0])
 
     resid_l_np,likely_l[0] = likelihood_l_pdaf(domain_p[0], step[0],
                                                dim_obs_l[0], obs_l_np.base,
                                                resid_l_np.base, likely_l[0])
 
     cdef double[::1] resid_l_new
-    if resid_l != &resid_l_np[0]:
-        resid_l_new = np.asarray(<double[:dim_obs_l[0]:1]> resid_l, order="F")
+    if resid_l_np.shape[0] > 0 and resid_l != &resid_l_np[0]:
+        resid_l_new = _asarray_double_1d(resid_l, dim_obs_l[0])
         resid_l_new[...] = resid_l_np
         warnings.warn("The memory address of resid_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1241,13 +1274,13 @@ cdef void c__get_obs_f_pdaf(int* step, int* dim_obs_f,
     observation_f: np.ndarray[np.float, dim=1]
         Full observation vector.
     """
-    cdef double[::1] observation_f_np = np.asarray(<double[:dim_obs_f[0]:1]> observation_f, order="F")
+    cdef double[::1] observation_f_np = _asarray_double_1d(observation_f, dim_obs_f[0])
 
     observation_f_np = get_obs_f_pdaf(step[0], dim_obs_f[0], observation_f_np.base)
 
     cdef double[::1] observation_f_new
-    if observation_f != &observation_f_np[0]:
-        observation_f_new = np.asarray(<double[:dim_obs_f[0]:1]> observation_f, order="F")
+    if observation_f_np.shape[0] > 0 and observation_f != &observation_f_np[0]:
+        observation_f_new = _asarray_double_1d(observation_f, dim_obs_f[0])
         observation_f_new[...] = observation_f_np
         warnings.warn("The memory address of observation_f is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1291,17 +1324,17 @@ cdef void c__cvt_adj_ens_pdaf(int* iter_i, int* dim_p, int* dim_ens,
     cv_p: np.ndarray[np.float, dim=1]
         :math:`\mathbf{U}^\mathrm{T} \mathbf{v}_h`. shape: (dim_cv_ens_p, )
     """
-    cdef double[::1,:] ens_p_np = np.asarray(<double[:dim_p[0]:1,:dim_ens[0]]> ens_p, order="F")
-    cdef double[::1] vcv_p_np = np.asarray(<double[:dim_p[0]:1]> vcv_p, order="F")
-    cdef double[::1] cv_p_np = np.asarray(<double[:dim_cv_ens_p[0]:1]> cv_p, order="F")
+    cdef double[::1,:] ens_p_np = _asarray_double_2d(ens_p, dim_p[0], dim_ens[0])
+    cdef double[::1] vcv_p_np = _asarray_double_1d(vcv_p, dim_p[0])
+    cdef double[::1] cv_p_np = _asarray_double_1d(cv_p, dim_cv_ens_p[0])
 
     cv_p_np = cvt_adj_ens_pdaf(iter_i[0], dim_p[0], dim_ens[0],
                                dim_cv_ens_p[0], ens_p_np.base,
                                vcv_p_np.base, cv_p_np.base)
 
     cdef double[::1] cv_p_new
-    if cv_p != &cv_p_np[0]:
-        cv_p_new = np.asarray(<double[:dim_cv_ens_p[0]:1]> cv_p, order="F")
+    if cv_p_np.shape[0] > 0 and cv_p != &cv_p_np[0]:
+        cv_p_new = _asarray_double_1d(cv_p, dim_cv_ens_p[0])
         cv_p_new[...] = cv_p_np
         warnings.warn("The memory address of cv_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1340,14 +1373,14 @@ cdef void c__cvt_adj_pdaf(int* iter_i, int* dim_p, int* dim_cvec,
     cv_p: np.ndarray[np.float, dim=1]
         :math:`\mathbf{U}^\mathrm{T} \mathbf{v}_h`. shape: (dim_cvec, )
     """
-    cdef double[::1] vcv_p_np = np.asarray(<double[:dim_p[0]:1]> vcv_p, order="F")
-    cdef double[::1] cv_p_np = np.asarray(<double[:dim_cvec[0]:1]> cv_p, order="F")
+    cdef double[::1] vcv_p_np = _asarray_double_1d(vcv_p, dim_p[0])
+    cdef double[::1] cv_p_np = _asarray_double_1d(cv_p, dim_cvec[0])
 
     cv_p_np = cvt_adj_pdaf(iter_i[0], dim_p[0], dim_cvec[0], vcv_p_np.base, cv_p_np.base)
 
     cdef double[::1] cv_p_new
-    if cv_p != &cv_p_np[0]:
-        cv_p_new = np.asarray(<double[:dim_cvec[0]:1]> cv_p, order="F")
+    if cv_p_np.shape[0] > 0 and cv_p != &cv_p_np[0]:
+        cv_p_new = _asarray_double_1d(cv_p, dim_cvec[0])
         cv_p_new[...] = cv_p_np
         warnings.warn("The memory address of cv_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1381,14 +1414,14 @@ cdef void c__cvt_pdaf(int* iter_i, int* dim_p, int* dim_cvec, double* cv_p,
     vv_p: np.ndarray[np.float, dim=1]
         :math:`\mathbf{U} \mathbf{v}`. shape: (dim_p, )
     """
-    cdef double[::1] cv_p_np = np.asarray(<double[:dim_cvec[0]:1]> cv_p, order="F")
-    cdef double[::1] vv_p_np = np.asarray(<double[:dim_p[0]:1]> vv_p, order="F")
+    cdef double[::1] cv_p_np = _asarray_double_1d(cv_p, dim_cvec[0])
+    cdef double[::1] vv_p_np = _asarray_double_1d(vv_p, dim_p[0])
 
     vv_p_np = cvt_pdaf(iter_i[0], dim_p[0], dim_cvec[0], cv_p_np.base, vv_p_np.base)
 
     cdef double[::1] vv_p_new
-    if vv_p != &vv_p_np[0]:
-        vv_p_new = np.asarray(<double[:dim_p[0]:1]> vv_p, order="F")
+    if vv_p_np.shape[0] > 0 and vv_p != &vv_p_np[0]:
+        vv_p_new = _asarray_double_1d(vv_p, dim_p[0])
         vv_p_new[...] = vv_p_np
         warnings.warn("The memory address of vv_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1427,16 +1460,16 @@ cdef void c__cvt_ens_pdaf(int* iter_i, int* dim_p, int* dim_ens,
     vv_p: np.ndarray[np.float, dim=1]
         :math:`\mathbf{U} \mathbf{v}`. shape: (dim_p, )
     """
-    cdef double[::1,:] ens_p_np = np.asarray(<double[:dim_p[0]:1,:dim_ens[0]]> ens_p, order="F")
-    cdef double[::1] v_p_np = np.asarray(<double[:dim_cvec_ens[0]:1]> v_p, order="F")
-    cdef double[::1] vv_p_np = np.asarray(<double[:dim_p[0]:1]> vv_p, order="F")
+    cdef double[::1,:] ens_p_np = _asarray_double_2d(ens_p, dim_p[0], dim_ens[0])
+    cdef double[::1] v_p_np = _asarray_double_1d(v_p, dim_cvec_ens[0])
+    cdef double[::1] vv_p_np = _asarray_double_1d(vv_p, dim_p[0])
 
     vv_p_np = cvt_ens_pdaf(iter_i[0], dim_p[0], dim_ens[0], dim_cvec_ens[0],
                            ens_p_np.base, v_p_np.base, vv_p_np.base)
 
     cdef double[::1] vv_p_new
-    if vv_p != &vv_p_np[0]:
-        vv_p_new = np.asarray(<double[:dim_p[0]:1]> vv_p, order="F")
+    if vv_p_np.shape[0] > 0 and vv_p != &vv_p_np[0]:
+        vv_p_new = _asarray_double_1d(vv_p, dim_p[0])
         vv_p_new[...] = vv_p_np
         warnings.warn("The memory address of vv_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1468,15 +1501,15 @@ cdef void c__obs_op_adj_pdaf(int* step, int* dim_p, int* dim_obs_p,
     state_p: np.ndarray[np.float, dim=1]
         :math:`\mathbf{H}^\mathrm{T} \mathbf{w}`. shape: (dim_p,)
     """
-    cdef double[::1] m_state_p_np = np.asarray(<double[:dim_obs_p[0]:1]> m_state_p, order="F")
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    cdef double[::1] m_state_p_np = _asarray_double_1d(m_state_p, dim_obs_p[0])
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
 
     state_p_np = obs_op_adj_pdaf(step[0], dim_p[0], dim_obs_p[0],
                                  m_state_p_np.base, state_p_np.base)
 
     cdef double[::1] state_p_new
-    if state_p != &state_p_np[0]:
-        state_p_new = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
+    if state_p_np.shape[0] > 0 and state_p != &state_p_np[0]:
+        state_p_new = _asarray_double_1d(state_p, dim_p[0])
         state_p_new[...] = state_p_np
         warnings.warn("The memory address of state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1508,15 +1541,15 @@ cdef void c__obs_op_lin_pdaf(int* step, int* dim_p, int* dim_obs_p,
     m_state_p: np.ndarray[np.float64, dim=1]
         Observed state vector. shape: (dim_obs_p,)
     """
-    cdef double[::1] state_p_np = np.asarray(<double[:dim_p[0]:1]> state_p, order="F")
-    cdef double[::1] m_state_p_np = np.asarray(<double[:dim_obs_p[0]:1]> m_state_p, order="F")
+    cdef double[::1] state_p_np = _asarray_double_1d(state_p, dim_p[0])
+    cdef double[::1] m_state_p_np = _asarray_double_1d(m_state_p, dim_obs_p[0])
 
     m_state_p_np = obs_op_lin_pdaf(step[0], dim_p[0], dim_obs_p[0],
                                    state_p_np.base, m_state_p_np.base)
 
     cdef double[::1] m_state_p_new
-    if m_state_p != &m_state_p_np[0]:
-        m_state_p_new = np.asarray(<double[:dim_obs_p[0]:1]> m_state_p, order="F")
+    if m_state_p_np.shape[0] > 0 and m_state_p != &m_state_p_np[0]:
+        m_state_p_new = _asarray_double_1d(m_state_p, dim_obs_p[0])
         m_state_p_new[...] = m_state_p_np
         warnings.warn("The memory address of m_state_p is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1565,8 +1598,8 @@ cdef void c__likelihood_hyb_l_pdaf(int* domain_p, int* step,
         Likelihood of the local observation
 
     """
-    cdef double[::1] obs_l_np = np.asarray(<double[:dim_obs_l[0]:1]> obs_l, order="F")
-    cdef double[::1] resid_l_np = np.asarray(<double[:dim_obs_l[0]:1]> resid_l, order="F")
+    cdef double[::1] obs_l_np = _asarray_double_1d(obs_l, dim_obs_l[0])
+    cdef double[::1] resid_l_np = _asarray_double_1d(resid_l, dim_obs_l[0])
 
     resid_l_np,likely_l[0] = likelihood_hyb_l_pdaf(domain_p[0], step[0],
                                                    dim_obs_l[0], obs_l_np.base,
@@ -1574,8 +1607,8 @@ cdef void c__likelihood_hyb_l_pdaf(int* domain_p, int* step,
                                                    likely_l[0])
 
     cdef double[::1] resid_l_new
-    if resid_l != &resid_l_np[0]:
-        resid_l_new = np.asarray(<double[:dim_obs_l[0]:1]> resid_l, order="F")
+    if resid_l_np.shape[0] > 0 and resid_l != &resid_l_np[0]:
+        resid_l_new = _asarray_double_1d(resid_l, dim_obs_l[0])
         resid_l_new[...] = resid_l_np
         warnings.warn("The memory address of resid_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
@@ -1622,23 +1655,23 @@ cdef void c__prodrinva_hyb_l_pdaf(int* domain_p, int* step, int* dim_obs_l,
         shape: (dim_obs_l, rank)
     """
 
-    cdef double[::1] obs_l_np = np.asarray(<double[:dim_obs_l[0]:1]> obs_l, order="F")
-    cdef double[::1,:] a_l_np = np.asarray(<double[:dim_obs_l[0]:1,:rank[0]]> a_l, order="F")
-    cdef double[::1,:] c_l_np = np.asarray(<double[:dim_obs_l[0]:1,:rank[0]]> c_l, order="F")
+    cdef double[::1] obs_l_np = _asarray_double_1d(obs_l, dim_obs_l[0])
+    cdef double[::1,:] a_l_np = _asarray_double_2d(a_l, dim_obs_l[0], rank[0])
+    cdef double[::1,:] c_l_np = _asarray_double_2d(c_l, dim_obs_l[0], rank[0])
 
     a_l_np,c_l_np = prodrinva_hyb_l_pdaf(domain_p[0], step[0], dim_obs_l[0],
                                          rank[0], obs_l_np.base, gamma[0],
                                          a_l_np.base, c_l_np.base)
 
     cdef double[::1,:] a_l_new
-    if a_l != &a_l_np[0,0]:
-        a_l_new = np.asarray(<double[:dim_obs_l[0]:1,:rank[0]]> a_l, order="F")
+    if a_l_np.shape[0] > 0 and a_l_np.shape[1] > 0 and a_l != &a_l_np[0,0]:
+        a_l_new = _asarray_double_2d(a_l, dim_obs_l[0], rank[0])
         a_l_new[...] = a_l_np
         warnings.warn("The memory address of a_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
     cdef double[::1,:] c_l_new
-    if c_l != &c_l_np[0,0]:
-        c_l_new = np.asarray(<double[:dim_obs_l[0]:1,:rank[0]]> c_l, order="F")
+    if c_l_np.shape[0] > 0 and c_l_np.shape[1] > 0 and c_l != &c_l_np[0,0]:
+        c_l_new = _asarray_double_2d(c_l, dim_obs_l[0], rank[0])
         c_l_new[...] = c_l_np
         warnings.warn("The memory address of c_l is changed in c__add_obs_err_pdaf."
             "The values are copied to the original Fortran array, and can slow-down the system.", RuntimeWarning)
